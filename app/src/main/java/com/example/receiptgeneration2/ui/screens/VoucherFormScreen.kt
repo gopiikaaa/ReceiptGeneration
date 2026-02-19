@@ -34,6 +34,9 @@ fun VoucherFormScreen(
     var amount by remember { mutableStateOf("") }
     var date by remember { mutableStateOf("") }
 
+    // IMPORTANT: preserve original createdAt when editing
+    var originalCreatedAt by remember { mutableStateOf(System.currentTimeMillis()) }
+
     val snackbarHostState = remember { SnackbarHostState() }
 
     val calendar = Calendar.getInstance()
@@ -43,22 +46,27 @@ fun VoucherFormScreen(
         context,
         { _, year, month, day ->
 
-            val formatted =
-                String.format("%02d/%02d/%04d", day, month + 1, year)
-
-            date = formatted
-
+            date = String.format(
+                "%02d/%02d/%04d",
+                day,
+                month + 1,
+                year
+            )
         },
         calendar.get(Calendar.YEAR),
         calendar.get(Calendar.MONTH),
         calendar.get(Calendar.DAY_OF_MONTH)
     )
 
+    val isEditMode = receiptId != null
+
     val title =
         if (voucherType == "RECEIPT")
-            "Receipt Voucher"
+            if (isEditMode) "Edit Receipt Voucher"
+            else "Receipt Voucher"
         else
-            "Payment Voucher"
+            if (isEditMode) "Edit Payment Voucher"
+            else "Payment Voucher"
 
     val nameLabel =
         if (voucherType == "RECEIPT")
@@ -72,12 +80,13 @@ fun VoucherFormScreen(
         else
             "Category (Rent, Salary, Charity)"
 
-    // Load existing voucher
+    // Load existing voucher when editing
     LaunchedEffect(receiptId) {
 
         if (receiptId != null) {
 
-            val receipt = viewModel.getReceiptById(receiptId)
+            val receipt =
+                viewModel.getReceiptById(receiptId)
 
             receipt?.let {
 
@@ -87,6 +96,9 @@ fun VoucherFormScreen(
                 period = it.period
                 amount = it.amountPaid.toString()
                 date = it.amountPaidDate
+
+                // Preserve original timestamp
+                originalCreatedAt = it.createdAt
             }
         }
     }
@@ -107,13 +119,14 @@ fun VoucherFormScreen(
             item {
 
                 Text(
-                    title,
+                    text = title,
                     style = MaterialTheme.typography.headlineMedium
                 )
 
                 Spacer(modifier = Modifier.height(20.dp))
             }
 
+            // Name
             item {
 
                 OutlinedTextField(
@@ -126,6 +139,7 @@ fun VoucherFormScreen(
                 Spacer(modifier = Modifier.height(12.dp))
             }
 
+            // Category
             item {
 
                 OutlinedTextField(
@@ -138,6 +152,7 @@ fun VoucherFormScreen(
                 Spacer(modifier = Modifier.height(12.dp))
             }
 
+            // Particulars
             item {
 
                 OutlinedTextField(
@@ -150,6 +165,7 @@ fun VoucherFormScreen(
                 Spacer(modifier = Modifier.height(12.dp))
             }
 
+            // Period
             item {
 
                 OutlinedTextField(
@@ -162,6 +178,7 @@ fun VoucherFormScreen(
                 Spacer(modifier = Modifier.height(12.dp))
             }
 
+            // Amount
             item {
 
                 OutlinedTextField(
@@ -198,6 +215,7 @@ fun VoucherFormScreen(
                 Spacer(modifier = Modifier.height(20.dp))
             }
 
+            // Save Button
             item {
 
                 Button(
@@ -208,13 +226,11 @@ fun VoucherFormScreen(
                             date.isBlank()
                         ) {
 
-                            Toast
-                                .makeText(
-                                    context,
-                                    "Please fill required fields",
-                                    Toast.LENGTH_SHORT
-                                )
-                                .show()
+                            Toast.makeText(
+                                context,
+                                "Please fill required fields",
+                                Toast.LENGTH_SHORT
+                            ).show()
 
                             return@Button
                         }
@@ -241,38 +257,58 @@ fun VoucherFormScreen(
                             paymentDate =
                                 ReceiptUtils.getCurrentDate(),
 
+                            // IMPORTANT FIX
                             createdAt =
-                                System.currentTimeMillis()
+                                if (isEditMode)
+                                    originalCreatedAt
+                                else
+                                    System.currentTimeMillis()
                         )
 
                         coroutineScope.launch {
 
                             val id =
-                                if (receiptId == null)
-                                    viewModel.insertReceipt(voucher)
-                                else {
+                                if (isEditMode) {
+
                                     viewModel.updateReceipt(voucher)
-                                    receiptId.toLong()
+
+                                    receiptId!!.toLong()
+
+                                } else {
+
+                                    viewModel.insertReceipt(voucher)
                                 }
 
                             snackbarHostState.showSnackbar(
-                                "Saved successfully"
+                                if (isEditMode)
+                                    "Voucher updated successfully"
+                                else
+                                    "Voucher saved successfully"
                             )
 
                             navController.navigate(
                                 "preview/$id"
-                            )
+                            ) {
+                                popUpTo("history")
+                                launchSingleTop = true
+                            }
                         }
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) {
 
-                    Text("Save Voucher")
+                    Text(
+                        if (isEditMode)
+                            "Update Voucher"
+                        else
+                            "Save Voucher"
+                    )
                 }
 
                 Spacer(modifier = Modifier.height(12.dp))
             }
 
+            // History Button
             item {
 
                 Button(
@@ -288,6 +324,7 @@ fun VoucherFormScreen(
         }
     }
 }
+
 
 
 

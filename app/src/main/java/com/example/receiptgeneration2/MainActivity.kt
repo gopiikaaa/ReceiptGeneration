@@ -11,7 +11,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
+import androidx.navigation.NavType
 import androidx.navigation.compose.*
+import androidx.navigation.navArgument
 import com.example.receiptgeneration2.ui.screens.ReceiptHistoryScreen
 import com.example.receiptgeneration2.ui.screens.ReceiptPreviewScreen
 import com.example.receiptgeneration2.ui.screens.VoucherFormScreen
@@ -26,7 +28,6 @@ class MainActivity : ComponentActivity() {
         setContent {
 
             val navController = rememberNavController()
-
             val viewModel: ReceiptViewModel = viewModel()
 
             NavHost(
@@ -34,38 +35,67 @@ class MainActivity : ComponentActivity() {
                 startDestination = "home"
             ) {
 
-                // HOME SCREEN
+                // HOME
                 composable("home") {
-
                     HomeScreen(navController)
                 }
 
-                // RECEIPT FORM
-                composable("receiptForm") {
+                // RECEIPT FORM (CREATE + EDIT)
+                composable(
+                    route = "receiptForm/{id}",
+                    arguments = listOf(
+                        navArgument("id") {
+                            type = NavType.IntType
+                            defaultValue = -1
+                        }
+                    )
+                ) { backStackEntry ->
+
+                    val id =
+                        backStackEntry.arguments?.getInt("id")
 
                     VoucherFormScreen(
                         viewModel = viewModel,
                         navController = navController,
-                        voucherType = "RECEIPT"
+                        voucherType = "RECEIPT",
+                        receiptId = if (id == -1) null else id
                     )
                 }
 
-                // PAYMENT FORM
-                composable("paymentForm") {
+                // PAYMENT FORM (CREATE + EDIT)
+                composable(
+                    route = "paymentForm/{id}",
+                    arguments = listOf(
+                        navArgument("id") {
+                            type = NavType.IntType
+                            defaultValue = -1
+                        }
+                    )
+                ) { backStackEntry ->
+
+                    val id =
+                        backStackEntry.arguments?.getInt("id")
 
                     VoucherFormScreen(
                         viewModel = viewModel,
                         navController = navController,
-                        voucherType = "PAYMENT"
+                        voucherType = "PAYMENT",
+                        receiptId = if (id == -1) null else id
                     )
                 }
 
                 // PREVIEW
-                composable("preview/{receiptId}") {
+                composable(
+                    route = "preview/{receiptId}",
+                    arguments = listOf(
+                        navArgument("receiptId") {
+                            type = NavType.IntType
+                        }
+                    )
+                ) {
 
                     val id =
-                        it.arguments?.getString("receiptId")
-                            ?.toIntOrNull() ?: 0
+                        it.arguments?.getInt("receiptId") ?: 0
 
                     ReceiptPreviewScreen(
                         receiptId = id,
@@ -93,15 +123,13 @@ fun HomeScreen(navController: NavHostController) {
         modifier = Modifier
             .fillMaxSize()
             .padding(20.dp),
-
         verticalArrangement = Arrangement.Center,
-
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
 
         Button(
             onClick = {
-                navController.navigate("receiptForm")
+                navController.navigate("receiptForm/-1")
             },
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -112,7 +140,7 @@ fun HomeScreen(navController: NavHostController) {
 
         Button(
             onClick = {
-                navController.navigate("paymentForm")
+                navController.navigate("paymentForm/-1")
             },
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -131,7 +159,6 @@ fun HomeScreen(navController: NavHostController) {
         }
     }
 }
-
 
 
 
